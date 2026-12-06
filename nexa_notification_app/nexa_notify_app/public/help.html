@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NexaNotify — Configuration & Integration Guide</title>
+    <script src="./runtime-config.js"></script>
+    <style>
+      :root {
+        --bg: #f4f7fb;
+        --surface: #ffffff;
+        --navy: #0d2144;
+        --primary: #0d47a1;
+        --primary-soft: #e8f1fd;
+        --border: #dbe3ef;
+        --text: #1e293b;
+        --muted: #52627a;
+        --code-bg: #0f172a;
+        --code-text: #e2e8f0;
+        --ok-bg: #ecfdf5;
+        --ok-border: #a7f3d0;
+        --ok-text: #065f46;
+        --warn-bg: #fffbeb;
+        --warn-border: #fde68a;
+        --warn-text: #92400e;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      header {
+        background: linear-gradient(135deg, #0d2144 0%, #143970 100%);
+        color: #fff;
+        padding: 28px 24px;
+        border-bottom: 1px solid rgba(255,255,255,0.12);
+      }
+      .header-inner {
+        max-width: 1180px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+      header h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+      header p { margin: 0; color: rgba(255,255,255,0.82); font-size: 14px; }
+      .header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid rgba(255,255,255,0.28);
+        color: #fff;
+        background: rgba(255,255,255,0.1);
+        cursor: pointer;
+      }
+      .btn:hover { background: rgba(255,255,255,0.2); }
+      .btn-primary { background: #2563eb; border-color: #3b82f6; }
+      .btn-primary:hover { background: #1d4ed8; }
+      .layout {
+        max-width: 1180px;
+        margin: 24px auto 48px;
+        padding: 0 20px;
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      nav {
+        position: sticky;
+        top: 20px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      nav h2 {
+        margin: 0 0 10px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      nav a {
+        display: block;
+        padding: 7px 10px;
+        margin-bottom: 2px;
+        border-radius: 6px;
+        text-decoration: none;
+        color: var(--text);
+        font-size: 13.5px;
+        font-weight: 500;
+      }
+      nav a:hover { background: var(--primary-soft); color: var(--primary); }
+      main { display: flex; flex-direction: column; gap: 20px; }
+      section {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+      }
+      section h2 {
+        margin: 0 0 12px;
+        font-size: 20px;
+        color: var(--navy);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .step-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 26px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: var(--primary-soft);
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      h3 { margin: 18px 0 8px; font-size: 15px; color: var(--navy); }
+      p { margin: 0 0 10px; font-size: 14.5px; }
+      ul, ol { margin: 0 0 12px; padding-left: 20px; font-size: 14.5px; }
+      li { margin-bottom: 6px; }
+      code {
+        background: #eef2f8;
+        color: #0f172a;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+      }
+      .code-wrap { position: relative; margin: 12px 0; }
+      pre {
+        margin: 0;
+        background: var(--code-bg);
+        color: var(--code-text);
+        padding: 14px 16px;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-size: 12.5px;
+        line-height: 1.5;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      pre code { background: transparent; color: inherit; padding: 0; }
+      .copy-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        background: rgba(255,255,255,0.14);
+        color: #fff;
+        border: 1px solid rgba(255,255,255,0.2);
+        border-radius: 6px;
+        padding: 4px 9px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .copy-btn:hover { background: rgba(255,255,255,0.26); }
+      .callout {
+        padding: 12px 14px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        margin: 12px 0;
+      }
+      .callout-ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok-text); }
+      .callout-warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+      table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+      th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+      th { background: #f8fafc; color: var(--navy); font-weight: 700; }
+      .pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 700;
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .pill-soon { background: #f1f5f9; color: #475569; }
+      .env-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+        font-size: 12.5px;
+      }
+      .env-chip {
+        background: rgba(255,255,255,0.12);
+        border: 1px solid rgba(255,255,255,0.2);
+        padding: 4px 10px;
+        border-radius: 6px;
+      }
+      @media (max-width: 860px) {
+        .layout { grid-template-columns: 1fr; }
+        nav { position: static; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <div>
+          <h1>NexaNotify Configuration &amp; Setup Guide</h1>
+          <p>Step-by-step instructions to register applications, configure rules &amp; webhooks, wire <strong>nexa_app_manager</strong> sales request alerts, and connect the React SignalR SDK.</p>
+          <div class="env-bar" id="runtimeSummary"></div>
+        </div>
+        <div class="header-actions">
+          <a class="btn btn-primary" href="./">Open NexaNotify App</a>
+          <a class="btn" id="swaggerLink" href="#" target="_blank" rel="noopener noreferrer">OpenAPI / Swagger</a>
+          <a class="btn" id="helpPortalLink" href="#" target="_blank" rel="noopener noreferrer">Central Help Portal</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Configuration guide sections">
+        <h2>Configuration Steps</h2>
+        <a href="#quickstart">Quick Start Checklist</a>
+        <a href="#sales-requests">1. Nexa Apps Manager Sales Requests</a>
+        <a href="#applications">2. Register Apps &amp; API Keys</a>
+        <a href="#events">3. Versioned Event Catalog</a>
+        <a href="#connections">4. Connections (Webhooks &amp; SMTP)</a>
+        <a href="#rules">5. Templates &amp; Rules Engine</a>
+        <a href="#integrations">6. REST API &amp; React SDK</a>
+        <a href="#inbox">7. Inbox, Quiet Hours &amp; Retries</a>
+        <a href="#deployment">8. Environment &amp; Subpath Setup</a>
+      </nav>
+
+      <main>
+        <section id="quickstart">
+          <h2><span class="step-badge">0</span> Quick Start Checklist</h2>
+          <p>Follow this end-to-end flow to go from initial startup to live real-time notifications and signed webhook delivery:</p>
+          <ol>
+            <li><strong>Sign in</strong> to NexaNotify using a NexaAuth Platform Admin or Tenant Admin account (access token is kept in memory only).</li>
+            <li><strong>Register an Application</strong> under <em>Applications</em> (or use the pre-seeded <code>NEXA_APP_MANAGER</code>) and declare its UI capabilities (pages, components, resources).</li>
+            <li><strong>Issue a Scoped API Key</strong> (<code>events:publish</code>) for your backend producer service and store it in your server <code>.env</code> (never in browser code).</li>
+            <li><strong>Define a Versioned Event</strong> under <em>Events</em> with a JSON payload schema and sample payload.</li>
+            <li><strong>Create an Active Rule</strong> under <em>Rules</em> (<code>Event → Conditions → Targets → Actions</code>) and verify it with <em>Test with Sample</em>.</li>
+            <li><strong>Publish an Event</strong> via REST (<code>POST /api/v1/events/publish</code>) and inspect delivery status under <em>Delivery Logs</em>.</li>
+          </ol>
+          <div class="callout callout-ok">
+            <strong>Architecture reminder:</strong> Events and outbox entries are saved transactionally in PostgreSQL (<code>nexa_notify</code>). The separate <code>nexa-notify-worker</code> evaluates rules, persists durable inbox items, dispatches SignalR live updates, sends SMTP emails, and delivers HMAC-signed webhooks with bounded retries.
+          </div>
+        </section>
+
+        <section id="sales-requests">
+          <h2><span class="step-badge">1</span> Configure <code>NEXA_APP_MANAGER</code> Sales Request Notifications</h2>
+          <p>NexaNotify ships with an idempotent seed (<code>nexa_auth_db/seed_nexa_notify_app_manager.sql</code>) that pre-registers <code>NEXA_APP_MANAGER</code>, the <code>sales_request.submitted</code> (<code>v1.0</code>) schema, templates, an <strong>ACTIVE</strong> admin live alert rule, and a <strong>DRAFT</strong> email rule.</p>
+          <h3>Activate Live Publishing from <code>nexa_service_api</code></h3>
+          <ol>
+            <li>Open <strong>Applications</strong> in NexaNotify and locate <strong>Nexa Apps Manager</strong> (<code>NEXA_APP_MANAGER</code>).</li>
+            <li>Click <strong>API Keys</strong> → enter name <code>nexa-service-api-producer</code>, scopes <code>events:publish,events:read</code> → click <strong>Issue Key</strong>.</li>
+            <li>Copy the one-time key (starts with <code>nnk_</code>) and add it to the workspace root <code>.env</code>:
+              <div class="code-wrap">
+                <button class="copy-btn" type="button" data-copy>Copy</button>
+                <pre><code>NOTIFY_APP_MANAGER_API_KEY=nnk_your_prefix_your_secret</code></pre>
+              </div>
+            </li>
+            <li>Rebuild/restart <code>nexa-service-api</code> and <code>nexa-manager-app</code> (or run <code>.\deploy_local.bat</code>).</li>
+            <li>Open <strong>Nexa Apps Manager</strong> as a Platform Admin, then submit a public product request from <code>/products/index.html</code>. Admins receive an instant toast alert, an unread badge on <strong>Sales requests</strong>, and automatic table refresh.</li>
+          </ol>
+          <h3>Optional: Enable Email Alerts for Sales Requests</h3>
+          <ol>
+            <li>Configure an <strong>SMTP Email</strong> connection under <em>Connections</em> (or set <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_FROM</code> in <code>.env</code>).</li>
+            <li>Go to <strong>Rules</strong> → locate <em>Sales Request Submitted — Sales Team Email (Draft)</em> → update target email if needed and click <strong>Activate</strong>.</li>
+          </ol>
+        </section>
+
+        <section id="applications">
+          <h2><span class="step-badge">2</span> Register Applications &amp; Scoped API Keys</h2>
+          <p>Each external or internal Glider application registers once under <strong>Applications</strong>:</p>
+          <ul>
+            <li><strong>Code:</strong> Unique uppercase identifier within the tenant (e.g., <code>BILLING-APP</code>, <code>NEXA_APP_MANAGER</code>).</li>
+            <li><strong>Registered Pages / Components / Resources:</strong> Comma-separated keys used to auto-populate rule target selectors and authorize SignalR UI refresh subscriptions.</li>
+          </ul>
+          <h3>Supported API Key Scopes</h3>
+          <table>
+            <thead>
+              <tr><th>Scope</th><th>Allows</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>events:publish</code></td><td>Call <code>POST /api/v1/events/publish</code> for the bound application and tenant only.</td></tr>
+              <tr><td><code>events:read</code></td><td>Read the bound application's registered event definitions via <code>GET /api/v1/events/catalog</code>.</td></tr>
+              <tr><td><code>rules:read</code></td><td>Inspect rule definitions for diagnostics.</td></tr>
+              <tr><td><code>webhooks:manage</code></td><td>Reserved for programmatic webhook administration.</td></tr>
+            </tbody>
+          </table>
+          <div class="callout callout-warn">
+            <strong>Security:</strong> Plaintext keys are displayed only once at creation and stored as SHA-256 hashes. Revoke compromised keys immediately from the API Keys dialog.
+          </div>
+        </section>
+
+        <section id="events">
+          <h2><span class="step-badge">3</span> Define Versioned Events &amp; JSON Schemas</h2>
+          <p>Under <strong>Events</strong>, register each event type with a semantic version (e.g., <code>1.0</code>) and a JSON Schema object. Incoming events that fail schema validation are rejected with <code>400 SCHEMA_VALIDATION_FAILED</code>.</p>
+          <div class="code-wrap">
+            <button class="copy-btn" type="button" data-copy>Copy</button>
+            <pre><code>{
+  "type": "object",
+  "required": ["requestId", "requestNumber", "applicationName", "packageName", "contactEmail"],
+  "properties": {
+    "requestId": { "type": "string", "minLength": 1 },
+    "requestNumber": { "type": "string", "minLength": 3 },
+    "applicationName": { "type": "string" },
+    "packageName": { "type": "string" },
+    "billingCycle": { "type": "string", "enum": ["MONTHLY", "YEARLY"] },
+    "requestedSeats": { "type": "integer", "minimum": 1 },
+    "contactEmail": { "type": "string", "minLength": 3 }
+  }
+}</code></pre>
+          </div>
+          <p>Use the <strong>Publish Sample Event</strong> button on any catalog row to send its sample payload through the live outbox and worker pipeline.</p>
+        </section>
+
+        <section id="connections">
+          <h2><span class="step-badge">4</span> Configure Connections (Webhooks, SMTP &amp; Roadmap)</h2>
+          <table>
+            <thead>
+              <tr><th>Channel</th><th>Status</th><th>Configuration Notes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Signed Webhook</strong> (<code>WEBHOOK</code>)</td><td><span class="pill">Available</span></td><td>Requires HTTPS endpoint (blocks localhost, RFC1918 private IPs, and cloud metadata IPs to prevent SSRF) plus an HMAC signing secret (&ge; 16 chars, encrypted server-side with AES-256-GCM).</td></tr>
+              <tr><td><strong>SMTP Email</strong> (<code>SMTP_EMAIL</code>)</td><td><span class="pill">Available</span></td><td>Configure host, port, TLS/SSL, sender address, and optional credentials (or fallback to server <code>SMTP_*</code> env vars).</td></tr>
+              <tr><td><strong>Gmail API, Microsoft 365 Mail, IMAP, Mobile Push, SMS, Pager</strong></td><td><span class="pill pill-soon">Coming Soon</span></td><td>Registered connector interfaces only; unavailable connectors never simulate delivery.</td></tr>
+            </tbody>
+          </table>
+          <h3>Verifying Webhook Signatures</h3>
+          <p>Every webhook request includes <code>X-Nexa-Signature: t=&lt;unix&gt;,v1=&lt;hmac_sha256_hex&gt;</code>, <code>X-Nexa-Event-Id</code>, <code>X-Nexa-Delivery-Id</code>, and <code>X-Nexa-Event-Type</code>.</p>
+          <div class="code-wrap">
+            <button class="copy-btn" type="button" data-copy>Copy</button>
+            <pre><code>// Node.js signature verification example
+import crypto from 'node:crypto';
+
+export function verifyNexaWebhook(secret, signatureHeader, rawBody) {
+  const parts = Object.fromEntries(signatureHeader.split(',').map((p) => p.split('=')));
+  const timestamp = Number(parts.t);
+  if (!timestamp || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
+  const expected = crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(parts.v1 || ''), Buffer.from(expected));
+}</code></pre>
+          </div>
+        </section>
+
+        <section id="rules">
+          <h2><span class="step-badge">5</span> Build Templates &amp; Declarative Rules</h2>
+          <p>Rules follow <strong>Event &rarr; Conditions &rarr; Targets &rarr; Actions</strong> without arbitrary JavaScript execution:</p>
+          <ul>
+            <li><strong>Conditions:</strong> Dot-path field expressions with operators <code>eq</code>, <code>neq</code>, <code>gt</code>, <code>gte</code>, <code>lt</code>, <code>lte</code>, <code>contains</code>, <code>startsWith</code>, <code>in</code>, <code>exists</code>. Leave empty to match every event of that type.</li>
+            <li><strong>Targets:</strong> <code>USER</code>, <code>ROLE</code>, <code>PAGE</code>, <code>COMPONENT</code>, <code>RESOURCE</code>, or <code>INTEGRATION</code>. Supports <code>{{payloadField}}</code> interpolation (e.g., <code>{{recipientUserId}}</code>).</li>
+            <li><strong>Actions:</strong> <code>INBOX</code> (durable storage + live push), <code>TOAST</code>, <code>BADGE_INVALIDATE</code>, <code>DATA_INVALIDATE</code>, <code>UPDATE_PROMPT</code>, <code>EMAIL</code>, and <code>WEBHOOK</code>.</li>
+            <li><strong>Lifecycle:</strong> Create in <code>DRAFT</code>, verify output with <strong>Test with Sample</strong> (dry-run, zero side effects), then switch to <code>ACTIVE</code> or <code>PAUSED</code>.</li>
+          </ul>
+        </section>
+
+        <section id="integrations">
+          <h2><span class="step-badge">6</span> REST API &amp; React SignalR SDK</h2>
+          <h3>Publish an Event via REST (No SDK Required)</h3>
+          <div class="code-wrap">
+            <button class="copy-btn" type="button" data-copy>Copy</button>
+            <pre><code id="curlSnippet">curl -X POST "http://localhost:5091/api/v1/events/publish" \
+  -H "Content-Type: application/json" \
+  -H "X-Nexa-Api-Key: nnk_your_prefix_your_secret" \
+  -d '{
+    "eventType": "sales_request.submitted",
+    "version": "1.0",
+    "idempotencyKey": "sales-request-SRQ-2026-0001",
+    "payload": {
+      "requestId": "sr-1",
+      "requestNumber": "SRQ-2026-0001",
+      "applicationName": "Nexa CRM",
+      "packageName": "Business Pro",
+      "billingCycle": "YEARLY",
+      "requestedSeats": 10,
+      "accountType": "BUSINESS",
+      "requesterName": "Acme Marine",
+      "contactEmail": "ops@acme.example"
+    }
+  }'</code></pre>
+          </div>
+          <h3>Connect a React App via <code>NexaNotifyProvider</code></h3>
+          <div class="code-wrap">
+            <button class="copy-btn" type="button" data-copy>Copy</button>
+            <pre><code>import { NexaNotifyProvider, useNexaNotify, useNotifySubscription } from './sdk';
+
+export function SalesQueueView() {
+  useNotifySubscription('page', 'sales-requests');
+  useNotifySubscription('component', 'sales-requests-table');
+  const { status, unreadCount, onInvalidate } = useNexaNotify();
+  // One SignalR connection per session; auto-deduplicates &amp; resyncs missed inbox items on reconnect
+  return &lt;div&gt;SignalR: {status} | Unread: {unreadCount}&lt;/div&gt;;
+}</code></pre>
+          </div>
+        </section>
+
+        <section id="inbox">
+          <h2><span class="step-badge">7</span> Inbox, Quiet Hours &amp; Delivery Monitoring</h2>
+          <ul>
+            <li><strong>Durable Inbox:</strong> SignalR is live transport only. Every <code>INBOX</code> notification is stored durably in PostgreSQL so offline users recover missed items via <code>GET /api/v1/inbox/sync?since=&lt;iso&gt;</code>.</li>
+            <li><strong>Quiet Hours:</strong> Users configure timezone, <code>HH:mm</code> window, channel opt-ins, and muted categories under <em>Inbox &amp; Preferences</em>. Quiet hours suppress interruptive Email/Toast alerts while still storing Inbox items silently.</li>
+            <li><strong>Retries &amp; Failed Review:</strong> Failed webhook/email jobs retry with exponential backoff up to <code>maxAttempts</code> (5) before entering <code>FAILED</code>. Review error status codes in <em>Delivery Logs</em> and click <strong>Retry</strong> once the downstream endpoint recovers.</li>
+          </ul>
+        </section>
+
+        <section id="deployment">
+          <h2><span class="step-badge">8</span> Environment Variables &amp; Subpath Deployment</h2>
+          <p><code>nexa-notify-app</code> generates <code>runtime-config.js</code> at container startup via <code>40-runtime-config.sh</code> so one Docker image serves local, staging, domain-root, and subpath (e.g., <code>https://portal.example.com/notify/</code>) deployments without rebuilding.</p>
+          <table>
+            <thead>
+              <tr><th>Variable</th><th>Purpose</th><th>Production Example</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>NOTIFY_API_ORIGIN</code></td><td>Public NexaNotify API base URL</td><td><code>https://api.example.com/notify</code></td></tr>
+              <tr><td><code>NOTIFY_API_PATH_BASE</code></td><td>Reverse-proxy path base for API/Swagger/SignalR</td><td><code>/notify</code> (or <code>/</code>)</td></tr>
+              <tr><td><code>NOTIFY_UI_ORIGIN</code></td><td>Public NexaNotify UI origin (also added to NexaAuth CORS)</td><td><code>https://portal.example.com/notify</code></td></tr>
+              <tr><td><code>NOTIFY_BASE_PATH</code></td><td>React Router basename for subpath hosting</td><td><code>/notify</code> (or <code>/</code>)</td></tr>
+              <tr><td><code>NOTIFY_SECRET_ENCRYPTION_KEY</code></td><td>32+ char AES-256-GCM key for encrypting webhook/SMTP secrets</td><td><em>Secret manager value</em></td></tr>
+              <tr><td><code>NOTIFY_INTERNAL_DISPATCH_KEY</code></td><td>Shared key between <code>nexa-notify-worker</code> and <code>nexa-notify-api</code></td><td><em>Secret manager value</em></td></tr>
+              <tr><td><code>NOTIFY_APP_MANAGER_API_KEY</code></td><td>Scoped <code>events:publish</code> key used by <code>nexa-service-api</code></td><td><code>nnk_...</code></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        var cfg = window.__NEXA_NOTIFY_CONFIG__ || {};
+        var apiBase = (cfg.NOTIFY_API_BASE_URL || window.location.origin).replace(/\/+$/, '');
+        var helpBase = (cfg.HELP_BASE_URL || '').replace(/\/+$/, '');
+        var envName = cfg.RUNTIME_ENV || 'runtime';
+
+        var swaggerLink = document.getElementById('swaggerLink');
+        if (swaggerLink) swaggerLink.href = apiBase + '/swagger';
+
+        var helpLink = document.getElementById('helpPortalLink');
+        if (helpLink) {
+          if (helpBase) {
+            helpLink.href = helpBase + '/help/nexa-notify';
+          } else {
+            helpLink.style.display = 'none';
+          }
+        }
+
+        var summary = document.getElementById('runtimeSummary');
+        if (summary) {
+          var chips = [
+            'Env: ' + envName,
+            'API: ' + apiBase,
+            'SignalR: ' + (cfg.NOTIFY_SIGNALR_URL || (apiBase + '/hubs/notifications'))
+          ];
+          chips.forEach(function (text) {
+            var span = document.createElement('span');
+            span.className = 'env-chip';
+            span.textContent = text;
+            summary.appendChild(span);
+          });
+        }
+
+        var curl = document.getElementById('curlSnippet');
+        if (curl && cfg.NOTIFY_API_BASE_URL) {
+          curl.textContent = curl.textContent.replace('http://localhost:5091', apiBase);
+        }
+
+        document.querySelectorAll('[data-copy]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var pre = btn.parentElement.querySelector('pre');
+            if (!pre || !navigator.clipboard) return;
+            navigator.clipboard.writeText(pre.textContent || '').then(function () {
+              var old = btn.textContent;
+              btn.textContent = 'Copied';
+              setTimeout(function () { btn.textContent = old; }, 1500);
+            });
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

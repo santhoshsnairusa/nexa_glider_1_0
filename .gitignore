@@ -1,0 +1,26 @@
+/.env
+[submodule "nexa_auth"]
+    path = nexa_auth
+    url = git@github.com:santhoshsnairusa/nexa_auth.git
+
+[submodule "nexa_app_manager"]
+    path = nexa_app_manager
+    url = git@github.com:santhoshsnairusa/nexa_app_manager.git
+
+**/node_modules/
+**/bin/
+**/obj/
+**/dist/
+**/.next/
+**/coverage/
+.vs/
+**/*.user
+**/*.suo
+.env
+.env.*
+!.env.example
+**/appsettings.Local.json
+*.pfx
+*.pem
+*.key
+*.log

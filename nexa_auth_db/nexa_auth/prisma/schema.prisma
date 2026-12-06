@@ -1,0 +1,427 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Purpose: Represents the core Centralized Identity user. Unifies local platform credentials and metadata.
+/// Sample Table: Contains the central 'User' footprint across all external module access parameters.
+model User {
+  /// Purpose: Primary unique identifier. Sample: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+  id              String    @id @default(uuid())
+  /// Purpose: Human-readable internal NexAware unique user code. Sample: "N-1029348"
+  userNumber      String    @unique
+  /// Purpose: Primary email for sign-in & notifications. Sample: "john.doe@example.com"
+  email           String    @unique
+  /// Purpose: Securely hashed bcrypt password for local auth. Sample: "$2a$12..."
+  passwordHash    String?
+  /// Purpose: Given first name. Sample: "John"
+  firstName       String?
+  /// Purpose: Given last name. Sample: "Doe"
+  lastName        String?
+  /// Purpose: Formatted full name for UI overlays. Sample: "John Doe"
+  displayName     String?
+  /// Purpose: URL pointing to avatar image. Sample: "https://bucket/images/john.png"
+  profileImageUrl String?
+  /// Purpose: Controls login gates. PENDING, ACTIVE, SUSPENDED, LOCKED, DISABLED. Sample: "ACTIVE"
+  status          String    @default("PENDING")
+  /// Incremented to invalidate previously issued Auth.js JWT sessions.
+  authVersion     Int       @default(0)
+  /// Purpose: Timestamp when email was successfully verified. Sample: "2024-05-12T10:00:00Z"
+  emailVerified   DateTime?
+  /// Purpose: When the user identity was originally provisioned. Sample: "2024-05-12T09:30:00Z"
+  createdAt       DateTime  @default(now())
+  /// Purpose: When the user identity properties were last modified. Sample: "2024-05-12T09:30:00Z"
+  updatedAt       DateTime  @updatedAt
+  /// Purpose: The timestamp marking the user's most recent valid login. Sample: "2024-05-14T08:00:00Z"
+  lastLoginAt     DateTime?
+  /// Purpose: Classification from lookup category USER_TYPE. Grants no permissions by itself. Nullable for legacy users.
+  userTypeId      String?   @db.Uuid
+
+  userType          LookupValue?            @relation("UserType", fields: [userTypeId], references: [id], onDelete: SetNull)
+  tenantMemberships TenantUser[]
+  roleAssignments   UserRoleAssignment[]
+  identities        ExternalIdentity[]
+  applicationAccess UserApplicationAccess[]
+  roles             UserRole[]
+  refreshTokens     RefreshToken[]
+  auditLogsAsUser   AuditLog[]              @relation("UserAuditLogs")
+  auditLogsAsActor  AuditLog[]              @relation("ActorAuditLogs")
+}
+
+/// Purpose: Links external third-party Identity Providers (OAuth/SAML) directly to the core NexAware Identity.
+/// Sample Table: Handles Microsoft Entra ID or Google SSO mapping to User.
+model ExternalIdentity {
+  /// Purpose: Primary key. Sample: "a1b2c3d4-..."
+  id                  String    @id @default(uuid())
+  /// Purpose: Relates backwards to the actual NexAware User. Sample: "f47ac10b-..."
+  userId              String
+  /// Purpose: The OAuth strict string provider standard. Sample: "GOOGLE" or "MICROSOFT_ENTRA_ID"
+  provider            String
+  /// Purpose: Unique Subject/Object ID assigned by the OAuth system. Sample: "auth0|12345678"
+  providerSubject     String
+  /// Purpose: The fallback email mapped from the OAuth payload. Sample: "john.doe@gmail.com"
+  providerEmail       String?
+  /// Purpose: Default mapped display name passed from OAuth. Sample: "John G. Doe"
+  providerDisplayName String?
+  /// Purpose: Date this external relationship was formed. Sample: "2024-05-12T10:15:00Z"
+  createdAt           DateTime  @default(now())
+  /// Purpose: Date this specific OAuth strategy was last used to sign in. Sample: "2024-05-14T08:00:00Z"
+  lastLoginAt         DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+}
+
+/// Purpose: Tracks child Microservice Applications/Modules tied into this Identity backbone.
+/// Sample Table: "GLIDER Configuration", "NexAware Home AI", "Karma Studio"
+model Application {
+  /// Purpose: Unique application UUID. Sample: "b374d6f8-..."
+  id              String   @id @default(uuid())
+  /// Purpose: String shorthand alias/key for the application. Sample: "APP_GLIDER"
+  applicationCode String   @unique
+  /// Purpose: Application friendly display name. Sample: "GLIDER Portal"
+  applicationName String
+  /// Purpose: Description detailing what the app module resolves. Sample: "Internal tooling for HR."
+  description     String?
+  /// Purpose: Where the application dashboard is officially hosted natively. Sample: "https://glider.nexaware.com"
+  applicationUrl  String?
+  /// Purpose: Branding image. Sample: "https://assets.io/glider_logo.png"
+  logoUrl         String?
+  /// Purpose: Operational status of the module (ACTIVE, DISABLED). Sample: "ACTIVE"
+  status          String   @default("ACTIVE")
+  /// Purpose: Date module registered. Sample: "2024-01-01T00:00:00Z"
+  createdAt       DateTime @default(now())
+  /// Purpose: Last module properties update. Sample: "2024-01-01T00:00:00Z"
+  updatedAt       DateTime @updatedAt
+
+  userAccess      UserApplicationAccess[]
+  roles           Role[]
+  permissions     Permission[]
+  userRoles       UserRole[]
+  refreshTokens   RefreshToken[]
+  auditLogs       AuditLog[]
+  roleAssignments UserRoleAssignment[]
+}
+
+/// Purpose: Grants or denies a User access bridging heavily into a specific Application context.
+/// Sample Table: Grants user N-1029348 access to login explicitly into APP_GLIDER.
+model UserApplicationAccess {
+  /// Purpose: Junction mapping key UUID. Sample: "c836d-..."
+  id            String    @id @default(uuid())
+  /// Purpose: Reference to the User map. Sample: "f47ac10b-..."
+  userId        String
+  /// Purpose: Reference to the App Module map. Sample: "b374d6f8-..."
+  applicationId String
+  /// Purpose: Explicit override flag on entry bounds (PENDING, ACTIVE, DENIED, REVOKED). Sample: "ACTIVE"
+  status        String    @default("PENDING")
+  /// Purpose: Admin explicitly authorizing payload (who). Sample: "ADMIN-c23f"
+  grantedBy     String?
+  /// Purpose: When the payload was cleanly authorized. Sample: "2024-05-13T09:00:00Z"
+  grantedAt     DateTime?
+  /// Purpose: Admin explicitly removing payload (who). Sample: "ADMIN-c23f"
+  revokedBy     String?
+  /// Purpose: When payload was definitively ripped away. Sample: "2024-06-13T09:00:00Z"
+  revokedAt     DateTime?
+  /// Purpose: Junction mapping initialized natively. Sample: "2024-05-12T11:00:00Z"
+  createdAt     DateTime  @default(now())
+  /// Purpose: Last mapping update. Sample: "2024-05-13T09:00:00Z"
+  updatedAt     DateTime  @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, applicationId])
+}
+
+/// Purpose: Represents logical Group Profiles granting sets of permission arrays directly specific to an Application context.
+/// Sample Table: "APP_GLIDER_ADMIN" mapping all Glider permissions natively.
+model Role {
+  /// Purpose: Internal mapping UUID. Sample: "d45-..."
+  id            String   @id @default(uuid())
+  /// Purpose: Identifies the bound target app. Sample: "b374d6f8-..."
+  applicationId String
+  /// Purpose: Unique string identifier specifically inside the application bounds. Sample: "ADMIN" or "MANAGER"
+  code          String
+  /// Purpose: Human readable. Sample: "Platform Administrator"
+  name          String
+  /// Purpose: Context mapping descriptions. Sample: "Grants full destructive bounds across modules."
+  description   String?
+  /// Purpose: Flag blocking Admins from accidentally deleting core application defaults. Sample: true
+  isSystemRole  Boolean  @default(false)
+  /// Purpose: Authorization boundary of the role: PLATFORM, TENANT, SUBSCRIPTION or APPLICATION. Legacy roles default to APPLICATION.
+  scope         String   @default("APPLICATION")
+  /// Purpose: Inactive roles are never effective and cannot be assigned.
+  isActive      Boolean  @default(true)
+  /// Purpose: Date generated natively. Sample: "2024-01-01T00:00:00Z"
+  createdAt     DateTime @default(now())
+  /// Purpose: Date properties updated natively. Sample: "2024-01-01T00:00:00Z"
+  updatedAt     DateTime @updatedAt
+
+  application Application          @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  users       UserRole[]
+  assignments UserRoleAssignment[]
+
+  @@unique([applicationId, code])
+  @@index([scope])
+}
+
+/// Purpose: Extremely granular rules (booleans ultimately) specifically scoping micro-logic mapped in an application.
+/// Sample Table: "CAN_DELETE_USERS" or "CAN_CREATE_BILLS".
+model Permission {
+  /// Purpose: Granular map key. Sample: "e34-..."
+  id            String  @id @default(uuid())
+  /// Purpose: Tightly couples the rule logic natively to its App footprint. Sample: "b374d6f8-..."
+  applicationId String
+  /// Purpose: Constant explicit string literal expected by code logic. Sample: "WRITE_PAYMENTS"
+  code          String
+  /// Purpose: Readable permission formatting. Sample: "Write Payments Access"
+  name          String
+  /// Purpose: Rule documentation internally. Sample: "Allows inserting into standard payment gateway ledgers."
+  description   String?
+
+  application Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  roles       RolePermission[]
+
+  @@unique([applicationId, code])
+}
+
+/// Purpose: High-volume junction heavily distributing mapped Roles natively onto explicit User profiles per App.
+/// Sample Table: Map John Doe to "MANAGER" only when navigating "GLIDER_APP".
+model UserRole {
+  /// Purpose: Identity parameter. Sample: "f47-"
+  userId        String
+  /// Purpose: Subsystem parameter constraint. Sample: "b37-"
+  applicationId String
+  /// Purpose: Exact group mapping. Sample: "d45-..."
+  roleId        String
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  role        Role        @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, applicationId, roleId])
+  @@index([applicationId])
+}
+
+/// Purpose: Heavy junction assembling arrays of granular Permission explicit rules firmly onto generic Roles.
+/// Sample Table: Role "MANAGER" maps directly to Permission "WRITE_PAYMENTS".
+model RolePermission {
+  /// Purpose: Exact group mapping payload. Sample: "d45-..."
+  roleId       String
+  /// Purpose: Associated constant string explicit rule mapping. Sample: "e34-..."
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+/// Purpose: Manages long-lived authentication payload chains mitigating explicit active logins natively for Microservices.
+/// Sample Table: Rotating JWT implementation maps persisting indefinitely.
+model RefreshToken {
+  /// Purpose: UUID pointer mapping row. Sample: "f56-..."
+  id                String    @id @default(uuid())
+  /// Purpose: The completely hashed string validating heavy active JWT validations natively. Sample: "$2b$xyz..."
+  tokenHash         String    @unique
+  /// Purpose: The identity tokenized globally. Sample: "f47-"
+  userId            String
+  /// Purpose: The context explicitly bound to the token session securely. Sample: "b374d6f8-..."
+  applicationId     String
+  /// Purpose: Definitive explicitly structured expiry bounds dynamically generated. Sample: "2024-06-12T10:00:00Z"
+  expiresAt         DateTime
+  /// Purpose: Admin forced security rip cord time natively recorded heavily. Sample: "2024-05-15T09:00:00Z"
+  revokedAt         DateTime?
+  /// Purpose: Identifies sequence chains mapping explicitly backwards against rotated tokens. Sample: "f55-..." (Previous Token)
+  replacesTokenId   String?
+  /// Purpose: Identifies explicit forward propagation strings dynamically. Sample: "f57-..." (Next Token)
+  replacedByTokenId String?
+  /// Purpose: Native insertion metrics dynamically generating instantly. Sample: "2024-05-12T10:00:00Z"
+  createdAt         DateTime  @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+/// Purpose: Centralized heavy-write compliance mapping tracing heavily dynamic destructive changes across the Architecture.
+/// Sample Table: Logs "USER_REGISTERED" securely tracing IPs safely implicitly.
+model AuditLog {
+  /// Purpose: Log PK. Sample: "7e8-..."
+  id            String   @id @default(uuid())
+  /// Purpose: User footprint modified natively directly. Sample: "f47-"
+  userId        String?
+  /// Purpose: Overarching administrator footprint causing action explicitly. Sample: "ADMIN-c23f"
+  actorUserId   String?
+  /// Purpose: App bounds bounding where action generated deeply. Sample: "b374-"
+  applicationId String?
+  /// Purpose: Structural string constants matching internal systems. Sample: "USER_REGISTERED"
+  eventType     String
+  /// Purpose: Granular string actions resolving operations implicitly natively. Sample: "REGISTER_LOCAL"
+  action        String
+  /// Purpose: Architecture object mapped natively heavily. Sample: "USER"
+  resourceType  String?
+  /// Purpose: Target ID. Sample: "f47-"
+  resourceId    String?
+  /// Purpose: Explicit IPv4/IPv6 security maps reliably bounded natively. Sample: "192.168.1.1"
+  ipAddress     String?
+  /// Purpose: Device bounds explicit strings reliably recorded. Sample: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+  userAgent     String?
+  /// Purpose: Flexible unstructured complex object variables. Sample: '{"previousStatus": "PENDING", "newStatus": "ACTIVE"}'
+  metadata      String? // Stored as JSON string
+  /// Purpose: Immutably recorded insertion timeframe explicitly. Sample: "2024-05-12T09:30:00Z"
+  createdAt     DateTime @default(now())
+
+  user        User?        @relation("UserAuditLogs", fields: [userId], references: [id], onDelete: SetNull)
+  actorUser   User?        @relation("ActorAuditLogs", fields: [actorUserId], references: [id], onDelete: SetNull)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+}
+
+/// Purpose: Floating time-bombed architecture dynamically storing extremely short-lived OTP tokens for Passwords/Emails.
+/// Sample Table: Generates "xY7hBc2" bound natively immediately to "john.doe@example.com" safely.
+model VerificationToken {
+  /// Purpose: Raw Key parameter implicitly generating easily. Sample: "a1a-..."
+  id         String   @id @default(uuid())
+  /// Purpose: Email literal string implicitly bounding payload securely natively. Sample: "john.doe@example.com"
+  identifier String
+  /// Purpose: Native randomly heavy crypto safely attached implicitly dynamically. Sample: "e7cf30a21bc391..."
+  token      String   @unique
+  /// Purpose: Tight bounds checking expiry tightly efficiently natively. Sample: "2024-05-12T10:15:00Z" (15 Mins)
+  expires    DateTime
+  /// Purpose: Type explicitly describing explicitly mapped payloads securely. Sample: "PASSWORD_RESET" or "EMAIL_VERIFICATION"
+  type       String   @default("PASSWORD_RESET")
+
+  @@unique([identifier, token])
+}
+
+/// Purpose: Groups related lookup values (e.g. USER_STATUS). System categories are seeded and protected from deletion/code changes.
+model LookupCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// Stable machine code. Sample: "USER_STATUS"
+  code        String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  values LookupValue[]
+}
+
+/// Purpose: One selectable value inside a category. `code` is immutable; `displayName` is the English default.
+model LookupValue {
+  id          String   @id @default(uuid()) @db.Uuid
+  categoryId  String   @db.Uuid
+  /// Stable machine code. Sample: "ACTIVE"
+  code        String
+  displayName String
+  description String?
+  sortOrder   Int      @default(0)
+  isDefault   Boolean  @default(false)
+  isSystem    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category     LookupCategory      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  translations LookupTranslation[]
+  users        User[]              @relation("UserType")
+
+  @@unique([categoryId, code])
+  @@index([categoryId, sortOrder])
+}
+
+/// Purpose: Localised display text for a lookup value; falls back to English (LookupValue.displayName).
+model LookupTranslation {
+  id            String  @id @default(uuid()) @db.Uuid
+  lookupValueId String  @db.Uuid
+  languageCode  String
+  displayName   String
+  description   String?
+
+  lookupValue LookupValue @relation(fields: [lookupValueId], references: [id], onDelete: Cascade)
+
+  @@unique([lookupValueId, languageCode])
+}
+
+/// Purpose: Organization that groups users. Tenant-scoped roles apply only inside one tenant.
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// Stable machine code. Sample: "ABC-MARINE"
+  code      String   @unique
+  name      String
+  /// ACTIVE, SUSPENDED, INACTIVE, CLOSED (lookup TENANT_STATUS)
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members         TenantUser[]
+  roleAssignments UserRoleAssignment[]
+}
+
+/// Purpose: Membership of a user in a tenant. Removal is soft (status REMOVED) so history is retained.
+model TenantUser {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @db.Uuid
+  userId    String
+  /// ACTIVE or REMOVED
+  status    String    @default("ACTIVE")
+  joinedAt  DateTime  @default(now())
+  removedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId, status])
+}
+
+/// Purpose: Scope-aware role assignment. Single source of truth for new assignments; legacy UserRole rows remain read-only.
+/// Shape rules and the active-duplicate unique index are enforced by SQL constraints in the migration.
+model UserRoleAssignment {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String
+  roleId         String
+  /// PLATFORM, TENANT, SUBSCRIPTION or APPLICATION; must equal Role.scope.
+  scopeType      String
+  tenantId       String?   @db.Uuid
+  /// External subscription id (nexa_app_manager); no foreign key. SUBSCRIPTION scope is not yet enabled.
+  subscriptionId String?
+  applicationId  String?
+  /// User id of the administrator who assigned the role (historical, not a foreign key).
+  assignedBy     String
+  /// Effective-from time; the assignment grants nothing before this.
+  effectiveAt    DateTime  @default(now())
+  assignedAt     DateTime  @default(now())
+  expiresAt      DateTime?
+  revokedBy      String?
+  revokedAt      DateTime?
+  /// ACTIVE, REVOKED or EXPIRED
+  status         String    @default("ACTIVE")
+  reason         String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  tenant      Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([roleId])
+  @@index([tenantId])
+  @@index([applicationId])
+}

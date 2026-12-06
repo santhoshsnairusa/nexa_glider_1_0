@@ -1,0 +1,598 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Application {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  name           String
+  description    String?
+  url            String?
+  logo           String?
+  currentVersion String?
+  releaseDate    DateTime?
+  status         String    @default("DRAFT") // DRAFT, ACTIVE, SUSPENDED, DISABLED, RETIRED, ARCHIVED
+  clientId       String    @unique @default(uuid())
+  ownerId        String
+  createdBy      String
+  updatedBy      String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Enhanced SaaS Fields
+  type                  String?   @default("PROJECT") // PROJECT, PRODUCT, IMPLEMENTATION, POC, PILOT, CUSTOMER_SOLUTION, INTERNAL, DEMO, SUPPORT, OTHER
+  applicationCategoryId String?
+  applicationTypeId     String?
+  initiativeTypeId      String?
+  defaultPackageId      String?
+  maximumSupportedUsers Int?
+  effectiveFrom         DateTime?
+  effectiveUntil        DateTime?
+
+  // Public Catalog Fields (operational `status` stays separate from `publicationStatus`)
+  // status values: DRAFT, ACTIVE, MAINTENANCE, SUSPENDED, DEPRECATED, RETIRED (+ legacy DISABLED, ARCHIVED)
+  shortDescription   String?
+  overview           String?
+  category           String?
+  screenshots        Json? // [{ url, caption, mediaType }]
+  documentationLinks Json? // [{ label, url }]
+  publicationStatus  String    @default("DRAFT") // DRAFT, IN_REVIEW, PUBLISHED, UNPUBLISHED, ARCHIVED
+  isPubliclyVisible  Boolean   @default(false)
+  allowSelfSubscribe Boolean   @default(true)
+  publishedAt        DateTime? @db.Timestamptz(3)
+
+  releases            ApplicationRelease[]
+  users               ApplicationUser[]
+  packages            ApplicationPackage[]
+  subscriptions       ApplicationSubscription[]
+  allocations         ApplicationUserAllocation[]
+  accessRequests      ApplicationAccessRequest[]
+  features            ApplicationFeature[]         @relation("ApplicationFeatures")
+  referencingFeatures ApplicationFeature[]         @relation("FeatureReferencedApplication")
+  featureCategories   ApplicationFeatureCategory[]
+  packagePublications PackagePublication[]
+  services            CatalogService[]
+  bundledInItems      PackageItem[]                @relation("PackageItemApplication")
+  catalogPrices       CatalogPrice[]
+}
+
+model ApplicationRelease {
+  id                 String      @id @default(uuid())
+  applicationId      String
+  application        Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  version            String
+  plannedReleaseDate DateTime?
+  actualReleaseDate  DateTime?
+  status             String      @default("PLANNED") // PLANNED, DEVELOPMENT, TESTING, READY, RELEASED, ROLLED_BACK, CANCELLED
+  description        String?
+  releaseNotes       String?
+  createdByUserId    String
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  // Version management (status also supports DRAFT, TESTING, RELEASED, DEPRECATED, RETIRED)
+  environment        String      @default("PRODUCTION") // DEVELOPMENT, TESTING, STAGING, PRODUCTION
+  isPublic           Boolean     @default(false)
+
+  @@unique([applicationId, version])
+}
+
+model ApplicationUser {
+  id             String      @id @default(uuid())
+  applicationId  String
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  nexaAuthUserId String
+  createdBy      String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([applicationId, nexaAuthUserId])
+}
+
+// --------------------------------------------------------------------------
+// Multi-Tenant Enhanced SaaS Models
+// --------------------------------------------------------------------------
+
+model ApplicationFeatureCategory {
+  id            String               @id @default(uuid())
+  applicationId String
+  application   Application          @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  categoryCode  String
+  categoryName  String
+  description   String?
+  displayOrder  Int                  @default(0)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  features      ApplicationFeature[]
+
+  @@unique([applicationId, categoryCode])
+}
+
+model ApplicationFeature {
+  id                         String                      @id @default(uuid())
+  applicationId              String
+  application                Application                 @relation("ApplicationFeatures", fields: [applicationId], references: [id], onDelete: Cascade)
+  featureCode                String
+  featureName                String
+  description                String?
+  category                   String                      @default("CORE") // CORE, COLLABORATION, AI, ANALYTICS, INTEGRATION, STORAGE, SECURITY, ADMINISTRATION, SUPPORT
+  categoryId                 String?
+  featureCategory            ApplicationFeatureCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  featureType                String                      @default("BOOLEAN") // BOOLEAN, NUMERIC_LIMIT, STORAGE_LIMIT, USER_LIMIT, TEXT_VALUE, UNLIMITED
+  displayOrder               Int                         @default(0)
+  icon                       String?
+  isPubliclyVisible          Boolean                     @default(true)
+  isAvailableForSubscription Boolean                     @default(true)
+  isIndependentlySellable    Boolean                     @default(false)
+  isOptionalAddon            Boolean                     @default(false)
+  defaultUnit                String?
+  isActive                   Boolean                     @default(true)
+  createdBy                  String                      @default("system")
+  updatedBy                  String                      @default("system")
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+
+  entitlements PackageFeatureEntitlement[]
+
+  // Hierarchy (Feature Category > Feature > Sub-Feature > ...). featureType CATEGORY marks grouping nodes.
+  parentFeatureId         String?
+  parent                  ApplicationFeature?  @relation("FeatureHierarchy", fields: [parentFeatureId], references: [id], onDelete: Restrict)
+  children                ApplicationFeature[] @relation("FeatureHierarchy")
+  referencedApplicationId String?
+  referencedApplication   Application?         @relation("FeatureReferencedApplication", fields: [referencedApplicationId], references: [id], onDelete: SetNull)
+  saleMode                String               @default("INCLUDED") // INCLUDED, ADD_ON, STANDALONE, NOT_SOLD
+  status                  String               @default("ACTIVE") // DRAFT, ACTIVE, DEPRECATED, RETIRED
+  packageItems            PackageItem[]
+  catalogPrices           CatalogPrice[]
+
+  @@unique([applicationId, featureCode])
+  @@index([applicationId, category])
+  @@index([parentFeatureId])
+}
+
+model ApplicationPackage {
+  id               String      @id @default(uuid())
+  applicationId    String
+  application      Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  packageCode      String
+  packageName      String
+  description      String?
+  shortDescription String?
+  featuresCsv      String      @default("")
+  displayOrder     Int         @default(0)
+  isHighlighted    Boolean     @default(false)
+  minimumUsers     Int         @default(1)
+  maximumUsers     Int         @default(0) // 0 implies functionally unlimited
+  minimumVessels   Int         @default(0)
+  maximumVessels   Int?
+  trialDays        Int         @default(0)
+  status           String      @default("ACTIVE") // DRAFT, ACTIVE, INACTIVE, ARCHIVED
+
+  // Pricing Fields
+  price                 Decimal?  @db.Decimal(10, 2)
+  currency              String?   @default("USD")
+  billingCycle          String    @default("MONTHLY") // MONTHLY, ANNUAL, ONE_TIME
+  validityDays          Int? // Null means until canceled
+  monthlyPrice          Decimal?  @db.Decimal(10, 2)
+  annualPrice           Decimal?  @db.Decimal(10, 2)
+  pricingModel          String    @default("FLAT_RATE") // PER_VESSEL, PER_USER, PER_COMPANY, FLAT_RATE, CUSTOM_QUOTE (+ legacy)
+  annualDiscountPercent Int       @default(0)
+  minimumSeats          Int       @default(1)
+  setupFee              Decimal?  @db.Decimal(10, 2)
+  taxConfigReference    String?
+  effectiveFrom         DateTime?
+  effectiveUntil        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Catalog fields
+  tier              String    @default("CUSTOM") // BASIC, ADVANCED, PREMIUM, ENTERPRISE, CUSTOM
+  publicationStatus String    @default("DRAFT") // DRAFT, IN_REVIEW, PUBLISHED, UNPUBLISHED, ARCHIVED
+  publishedAt       DateTime? @db.Timestamptz(3)
+
+  subscriptions ApplicationSubscription[]
+  features      ApplicationPackageFeature[]
+  entitlements  PackageFeatureEntitlement[]
+  prices        PackagePrice[]
+  items         PackageItem[]
+
+  @@unique([applicationId, packageCode])
+}
+
+model ApplicationPackageFeature {
+  id          String             @id @default(uuid())
+  packageId   String
+  package     ApplicationPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  featureCode String
+  featureName String
+  enabled     Boolean            @default(true)
+
+  @@unique([packageId, featureCode])
+}
+
+model PackageFeatureEntitlement {
+  id              String             @id @default(uuid())
+  packageId       String
+  package         ApplicationPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  featureId       String
+  feature         ApplicationFeature @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  enabled         Boolean            @default(true)
+  inclusionStatus String             @default("INCLUDED") // INCLUDED, EXCLUDED, LIMITED, ADDON, CONFIGURABLE, CUSTOM_QUOTE
+  limitValue      Decimal?           @db.Decimal(12, 2)
+  limitUnit       String? // "GB", "SEATS", "REQUESTS_PER_MONTH", "PROJECTS", etc.
+  addonPrice      Decimal?           @db.Decimal(12, 2)
+  billingCycle    String?
+  displayValue    String? // "1 GB", "20 GB", "Unlimited", "Yes", "No"
+  notes           String?
+  displayOrder    Int                @default(0)
+  createdBy       String             @default("system")
+  updatedBy       String             @default("system")
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@unique([packageId, featureId])
+  @@index([featureId])
+}
+
+model PackagePrice {
+  id                    String             @id @default(uuid())
+  packageId             String
+  package               ApplicationPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  currency              String             @default("USD")
+  monthlyPrice          Decimal            @default(0) @db.Decimal(10, 2)
+  annualPrice           Decimal            @default(0) @db.Decimal(10, 2)
+  pricingModel          String             @default("FLAT_RATE") // FLAT_RATE, PER_USER, CUSTOM
+  annualDiscountPercent Int                @default(0)
+  minimumSeats          Int                @default(1)
+  maximumSeats          Int?
+  trialDays             Int                @default(0)
+  setupFee              Decimal?           @db.Decimal(10, 2)
+  taxConfigReference    String?
+  effectiveFrom         DateTime?
+  effectiveUntil        DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@unique([packageId, currency])
+}
+
+model PackagePublication {
+  id            String      @id @default(uuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  version       Int         @default(1)
+  publishedBy   String      @default("system")
+  snapshotData  Json
+  isCurrent     Boolean     @default(true)
+  publishedAt   DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  status        String      @default("PUBLISHED") // PUBLISHED, SUPERSEDED, UNPUBLISHED, ARCHIVED
+  changeNote    String?
+  unpublishedAt DateTime?   @db.Timestamptz(3)
+
+  @@index([applicationId, isCurrent])
+}
+
+model SubscriptionFeatureUsage {
+  id             String                  @id @default(uuid())
+  subscriptionId String
+  subscription   ApplicationSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  featureCode    String
+  usedCount      Int                     @default(0)
+  periodStart    DateTime                @default(now())
+  periodEnd      DateTime?
+  updatedAt      DateTime                @updatedAt
+
+  @@unique([subscriptionId, featureCode])
+}
+
+model ApplicationSubscription {
+  id                       String             @id @default(uuid())
+  applicationId            String
+  application              Application        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  tenantId                 String
+  packageId                String
+  package                  ApplicationPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  subscriptionStart        DateTime
+  subscriptionEnd          DateTime?
+  licensedUserLimit        Int // The runtime enforcement override (can differ from package default)
+  status                   String             @default("PENDING") // PENDING, ACTIVE, SUSPENDED, EXPIRED, CANCELLED
+  externalBillingReference String?
+  billingPeriod            String?            @default("MONTHLY") // MONTHLY, ANNUAL
+  priceAgreed              Decimal?           @db.Decimal(10, 2)
+  currency                 String?            @default("USD")
+  entitlementsSnapshot     Json? // Immutable snapshot of package feature entitlements
+  packagePublicationId     String?
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+  // Checkout fields (status also supports TRIAL, PENDING_PAYMENT, PENDING_APPROVAL, QUOTE_REQUESTED)
+  subscriberUserId         String?
+  userCount                Int?
+  renewalDate              DateTime?          @db.Timestamptz(3)
+  trialEndsAt              DateTime?          @db.Timestamptz(3)
+  paymentStatus            String             @default("NOT_REQUIRED") // NOT_REQUIRED, PENDING, PAID, FAILED
+  approvalStatus           String             @default("NOT_REQUIRED") // NOT_REQUIRED, PENDING, APPROVED, REJECTED
+  pricingBreakdown         Json?
+
+  allocations              ApplicationUserAllocation[]
+  usages                   SubscriptionFeatureUsage[]
+  items                    SubscriptionItem[]
+  subscriptionEntitlements SubscriptionEntitlement[]
+  serviceOrders            ServiceOrder[]
+
+  @@unique([applicationId, tenantId]) // Assuming single active subscription per app per tenant
+}
+
+model ApplicationUserAllocation {
+  id               String                  @id @default(uuid())
+  applicationId    String
+  application      Application             @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  subscriptionId   String
+  subscription     ApplicationSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  tenantId         String
+  userId           String // Represents Identity mapped strictly from NexaAuth
+  roleId           String?
+  allocationStart  DateTime
+  allocationEnd    DateTime?
+  approvalStatus   String                  @default("PENDING") // PENDING, APPROVED, REJECTED
+  allocationStatus String                  @default("SCHEDULED") // SCHEDULED, ACTIVE, SUSPENDED, EXPIRED, REVOKED
+  allocatedBy      String?
+  allocatedAt      DateTime?
+  approvedBy       String?
+  approvedAt       DateTime?
+  revokedBy        String?
+  revokedAt        DateTime?
+  remarks          String?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([applicationId, userId])
+  @@index([tenantId])
+}
+
+model ApplicationAccessRequest {
+  id             String      @id @default(uuid())
+  applicationId  String
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  tenantId       String
+  userId         String
+  requestedRole  String?
+  requestedStart DateTime
+  requestedEnd   DateTime?
+  status         String      @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  requestedAt    DateTime    @default(now())
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  reviewNotes    String?
+}
+
+// --------------------------------------------------------------------------
+// Public Catalog, Bundling, Services & Checkout
+// --------------------------------------------------------------------------
+
+model CatalogService {
+  id                String       @id @default(uuid()) @db.Uuid
+  applicationId     String? // null => globally reusable service
+  application       Application? @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  serviceCode       String
+  serviceName       String
+  description       String?
+  category          String       @default("TECHNICAL_SUPPORT") // DATA_ENTRY, DATA_MIGRATION, ONBOARDING, CUSTOMER_SERVICE, TECHNICAL_SUPPORT, IMPLEMENTATION, CONFIGURATION, TRAINING, INTEGRATION, CONSULTING, MAINTENANCE, CUSTOM_DEVELOPMENT
+  deliveryMode      String       @default("REMOTE") // REMOTE, ONSITE, HYBRID, SELF_SERVICE
+  pricingModel      String       @default("ONE_TIME") // FREE, INCLUDED, ONE_TIME, MONTHLY, YEARLY, PER_USER, PER_HOUR, PER_REQUEST, CUSTOM_QUOTE
+  basePrice         Decimal      @default(0) @db.Decimal(12, 2)
+  currency          String       @default("USD")
+  billingUnit       String       @default("ONE_TIME") // ONE_TIME, MONTH, YEAR, USER, HOUR, REQUEST, PROJECT
+  estimatedDuration String?
+  availability      String       @default("ANY") // ANY (independently purchasable), PACKAGE_ONLY
+  status            String       @default("DRAFT") // DRAFT, ACTIVE, INACTIVE, RETIRED
+  isPubliclyVisible Boolean      @default(true)
+  displayOrder      Int          @default(0)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
+
+  packageItems  PackageItem[]
+  serviceOrders ServiceOrder[]
+  catalogPrices CatalogPrice[]
+
+  @@index([applicationId])
+  @@index([serviceCode])
+  @@map("application_services")
+}
+
+model PackageItem {
+  id                   String              @id @default(uuid()) @db.Uuid
+  packageId            String
+  package              ApplicationPackage  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  itemType             String // FEATURE, APPLICATION, SERVICE
+  featureId            String?
+  feature              ApplicationFeature? @relation(fields: [featureId], references: [id], onDelete: Restrict)
+  bundledApplicationId String?
+  bundledApplication   Application?        @relation("PackageItemApplication", fields: [bundledApplicationId], references: [id], onDelete: Restrict)
+  serviceId            String?             @db.Uuid
+  service              CatalogService?     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  parentItemId         String?             @db.Uuid
+  parentItem           PackageItem?        @relation("PackageItemTree", fields: [parentItemId], references: [id], onDelete: Cascade)
+  childItems           PackageItem[]       @relation("PackageItemTree")
+  inclusionMode        String? // APPLICATION only: FULL_APPLICATION, SELECTED_FEATURES
+  isOptional           Boolean             @default(false)
+  monthlyPriceOverride Decimal?            @db.Decimal(12, 2)
+  annualPriceOverride  Decimal?            @db.Decimal(12, 2)
+  oneTimePriceOverride Decimal?            @db.Decimal(12, 2)
+  limitValue           Decimal?            @db.Decimal(12, 2)
+  limitUnit            String?
+  displayValue         String?
+  userLimit            Int?
+  displayOrder         Int                 @default(0)
+  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@index([packageId])
+  @@index([featureId])
+  @@index([bundledApplicationId])
+  @@index([serviceId])
+  @@index([parentItemId])
+  @@map("package_items")
+}
+
+// Independent, historical prices. Rows are never updated in place: a new price closes the previous row.
+model CatalogPrice {
+  id             String              @id @default(uuid()) @db.Uuid
+  entityType     String // FEATURE, APPLICATION, SERVICE
+  featureId      String?
+  feature        ApplicationFeature? @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  applicationId  String?
+  application    Application?        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  serviceId      String?             @db.Uuid
+  service        CatalogService?     @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  currency       String              @default("USD")
+  pricingModel   String              @default("FLAT_RATE") // FLAT_RATE, PER_USER, ONE_TIME, FREE, CUSTOM_QUOTE
+  monthlyPrice   Decimal?            @db.Decimal(12, 2)
+  annualPrice    Decimal?            @db.Decimal(12, 2)
+  oneTimePrice   Decimal?            @db.Decimal(12, 2)
+  effectiveFrom  DateTime            @default(now()) @db.Timestamptz(3)
+  effectiveUntil DateTime?           @db.Timestamptz(3)
+  createdBy      String              @default("system")
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+
+  @@index([entityType, featureId])
+  @@index([entityType, applicationId])
+  @@index([entityType, serviceId])
+  @@map("catalog_prices")
+}
+
+model SubscriptionItem {
+  id             String                  @id @default(uuid()) @db.Uuid
+  subscriptionId String
+  subscription   ApplicationSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  itemType       String // PACKAGE, FEATURE, APPLICATION, SERVICE
+  referenceId    String // historical reference (no FK so history survives catalog changes)
+  packageItemId  String?
+  itemName       String
+  source         String                  @default("PACKAGE") // PACKAGE, ADDON
+  isOptional     Boolean                 @default(false)
+  quantity       Int                     @default(1)
+  unitPrice      Decimal                 @default(0) @db.Decimal(12, 2)
+  recurringTotal Decimal                 @default(0) @db.Decimal(12, 2)
+  oneTimeTotal   Decimal                 @default(0) @db.Decimal(12, 2)
+  billingCycle   String                  @default("MONTHLY")
+  status         String                  @default("ACTIVE") // ACTIVE, PENDING_PAYMENT, PENDING_APPROVAL, CANCELLED
+  snapshot       Json?
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+
+  @@index([subscriptionId])
+  @@map("subscription_items")
+}
+
+model SubscriptionEntitlement {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  subscriptionId     String
+  subscription       ApplicationSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscriptionItemId String?                 @db.Uuid
+  applicationId      String // application that the entitlement grants access to
+  featureId          String?
+  featureCode        String?
+  scope              String // FULL_APPLICATION, FEATURE
+  source             String                  @default("PACKAGE") // PACKAGE, BUNDLE, ADDON
+  limitValue         Decimal?                @db.Decimal(12, 2)
+  limitUnit          String?
+  isActive           Boolean                 @default(false)
+  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
+
+  @@index([subscriptionId])
+  @@index([applicationId, featureCode])
+  @@map("subscription_entitlements")
+}
+
+model ServiceOrder {
+  id                String                   @id @default(uuid()) @db.Uuid
+  subscriptionId    String?
+  subscription      ApplicationSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  tenantId          String
+  serviceId         String                   @db.Uuid
+  service           CatalogService           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  orderedByUserId   String
+  serviceName       String
+  pricingModel      String
+  isIncluded        Boolean                  @default(false)
+  quantity          Int                      @default(1)
+  unitPrice         Decimal                  @default(0) @db.Decimal(12, 2)
+  totalPrice        Decimal                  @default(0) @db.Decimal(12, 2)
+  currency          String                   @default("USD")
+  status            String                   @default("PENDING") // PENDING, QUOTE_REQUESTED, CONFIRMED, CANCELLED
+  fulfillmentStatus String                   @default("NOT_STARTED") // NOT_STARTED, SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
+  createdAt         DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                 @updatedAt @db.Timestamptz(3)
+
+  fulfillments ServiceFulfillment[]
+
+  @@index([tenantId])
+  @@index([subscriptionId])
+  @@map("service_orders")
+}
+
+model ServiceFulfillment {
+  id             String       @id @default(uuid()) @db.Uuid
+  serviceOrderId String       @db.Uuid
+  serviceOrder   ServiceOrder @relation(fields: [serviceOrderId], references: [id], onDelete: Cascade)
+  status         String
+  notes          String?
+  updatedBy      String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@index([serviceOrderId])
+  @@map("service_fulfillment")
+}
+
+model CatalogAuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String
+  tenantId   String?
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@map("catalog_audit_logs")
+}
+
+/// Application type lookup; `code` matches Application.type and `shortCode` feeds generated application codes.
+model ApplicationType {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  shortCode String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+/// Atomic per company/type counter behind {COMPANY}-{TYPE}-{SEQUENCE}; the value never decreases.
+model ApplicationCodeSequence {
+  companyCode String
+  typeCode    String
+  lastValue   Int      @default(0)
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@id([companyCode, typeCode])
+}
+
+/// Internal tracker for additive SQL migrations applied beyond Prisma declarative models.
+model SqlMigration {
+  name      String   @id
+  appliedAt DateTime @default(now())
+
+  @@map("_SqlMigration")
+}

@@ -1,0 +1,6 @@
+@NexaService.Api_HostAddress = http://localhost:5065
+
+GET {{NexaService.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

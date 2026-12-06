@@ -1,0 +1,187 @@
+{
+  "version": "1.0.0",
+  "projects": [
+    {
+      "projectCode": "nexa-manager",
+      "name": "Nexa Apps Manager",
+      "description": "Centralized lifecycle management for applications, packages, features, subscribers, tenants, subscriptions, and admin approvals.",
+      "order": 10,
+      "status": "ACTIVE",
+      "contentLocation": "src/content/nexa-manager",
+      "modules": [
+        {
+          "moduleCode": "applications",
+          "name": "Application Registration",
+          "description": "Register applications, manage lifecycle status transitions, lookup validation, ownership, and publication.",
+          "order": 10,
+          "contentLocation": "src/content/nexa-manager/applications",
+          "workflowDiagramId": "application-lifecycle"
+        },
+        {
+          "moduleCode": "packages-features",
+          "name": "Packages & Features",
+          "description": "Auto-generated feature and package codes, feature suggestions, pricing tiers, and snapshot publishing.",
+          "order": 20,
+          "contentLocation": "src/content/nexa-manager/packages-features",
+          "workflowDiagramId": "package-feature-generation"
+        },
+        {
+          "moduleCode": "subscribers",
+          "name": "Subscriber Onboarding",
+          "description": "Individual and organization subscriber registration with lookup-driven types and multi-application selection.",
+          "order": 30,
+          "contentLocation": "src/content/nexa-manager/subscribers",
+          "workflowDiagramId": "onboarding-approval"
+        },
+        {
+          "moduleCode": "tenants",
+          "name": "Tenant Management",
+          "description": "Tenant creation, default ownership, additional tenants per subscriber, isolation, and tenant-admin user management.",
+          "order": 40,
+          "contentLocation": "src/content/nexa-manager/tenants",
+          "workflowDiagramId": "onboarding-approval"
+        },
+        {
+          "moduleCode": "subscriptions",
+          "name": "Subscriptions & Seats",
+          "description": "Subscription activation, single-user vs multi-user seat limits, package limits, entitlements, and expiry warnings.",
+          "order": 50,
+          "contentLocation": "src/content/nexa-manager/subscriptions",
+          "workflowDiagramId": "access-validation"
+        },
+        {
+          "moduleCode": "approvals",
+          "name": "Pending Approvals",
+          "description": "Administrator review queue for subscriber, tenant, and individual application access requests with audit history.",
+          "order": 60,
+          "contentLocation": "src/content/nexa-manager/approvals",
+          "workflowDiagramId": "onboarding-approval"
+        },
+        {
+          "moduleCode": "audit-analytics",
+          "name": "Audit & Analytics",
+          "description": "Cross-tenant catalog audit reporting and usage telemetry dashboards.",
+          "order": 70,
+          "contentLocation": "src/content/nexa-manager/audit-analytics"
+        },
+        {
+          "moduleCode": "public-products",
+          "name": "Public Product Micro UI",
+          "description": "Environment-driven URL resolution, runtime configuration, subpath hosting, and embedded catalog deployments.",
+          "order": 80,
+          "contentLocation": "src/content/nexa-manager/public-products"
+        }
+      ]
+    },
+    {
+      "projectCode": "nexa-auth",
+      "name": "Nexa Identity & Access",
+      "description": "Centralized identity provider, single user identity across applications, RBAC roles, permissions, and runtime access validation.",
+      "order": 20,
+      "status": "ACTIVE",
+      "contentLocation": "src/content/nexa-auth",
+      "modules": [
+        {
+          "moduleCode": "users",
+          "name": "Users & Identity",
+          "description": "User registration, active status lifecycle, search, password recovery, and unified multi-application identity.",
+          "order": 10,
+          "contentLocation": "src/content/nexa-auth/users"
+        },
+        {
+          "moduleCode": "roles",
+          "name": "Roles & Permissions",
+          "description": "Platform, application, subscription, and tenant RBAC scopes with backend policy enforcement.",
+          "order": 20,
+          "contentLocation": "src/content/nexa-auth/roles"
+        },
+        {
+          "moduleCode": "access",
+          "name": "Application Access",
+          "description": "Runtime access validation, entitlement checks, registry launch URLs, and tenant isolation.",
+          "order": 30,
+          "contentLocation": "src/content/nexa-auth/access",
+          "workflowDiagramId": "access-validation"
+        }
+      ]
+    },
+    {
+      "projectCode": "nexa-notify",
+      "name": "NexaNotify Event & Notification Platform",
+      "description": "Multi-tenant event catalog, declarative rule engine, durable user inbox, SignalR realtime updates, SMTP email, and HMAC-signed webhooks.",
+      "order": 30,
+      "status": "ACTIVE",
+      "contentLocation": "src/content/nexa-notify",
+      "modules": [
+        {
+          "moduleCode": "platform",
+          "name": "Applications, Events & Rules",
+          "description": "Register applications, issue scoped API keys, define versioned JSON event schemas, and configure declarative Event -> Conditions -> Targets -> Actions rules.",
+          "order": 10,
+          "contentLocation": "src/content/nexa-notify/platform"
+        },
+        {
+          "moduleCode": "delivery",
+          "name": "Inbox, SignalR SDK & Webhooks",
+          "description": "Durable user inbox, quiet hours, React SignalR SDK reconnect sync, HMAC-signed webhook verification, and delivery monitoring.",
+          "order": 20,
+          "contentLocation": "src/content/nexa-notify/delivery"
+        }
+      ]
+    },
+    {
+      "projectCode": "nexa-legacy-portal",
+      "name": "Legacy Next.js Admin Portal",
+      "description": "Archived reference documentation for the superseded Next.js administration portal.",
+      "order": 999,
+      "status": "ARCHIVED",
+      "contentLocation": "src/content/nexa-legacy-portal",
+      "modules": [
+        {
+          "moduleCode": "migration",
+          "name": "Migration Notes",
+          "description": "Historical reference for teams migrating from the archived Next.js portal to Nexa Glider 1.0.",
+          "order": 10,
+          "contentLocation": "src/content/nexa-legacy-portal/migration"
+        }
+      ]
+    }
+  ],
+  "quickLinks": [
+    {
+      "label": "Register an Application",
+      "description": "Create DRAFT/ACTIVE applications and manage status transitions.",
+      "projectCode": "nexa-manager",
+      "moduleCode": "applications",
+      "topicSlug": "application-registration"
+    },
+    {
+      "label": "Automatic Package & Feature Codes",
+      "description": "Understand PKG_{APP_CODE}_{PKG_TYPE}_{SEQUENCE} and feature code rules.",
+      "projectCode": "nexa-manager",
+      "moduleCode": "packages-features",
+      "topicSlug": "packages-and-features"
+    },
+    {
+      "label": "Subscriber & Tenant Onboarding",
+      "description": "Submit individual/organization registrations and multi-app requests.",
+      "projectCode": "nexa-manager",
+      "moduleCode": "subscribers",
+      "topicSlug": "subscriber-onboarding"
+    },
+    {
+      "label": "Review Pending Approvals",
+      "description": "Approve subscribers, tenants, and individual application requests.",
+      "projectCode": "nexa-manager",
+      "moduleCode": "approvals",
+      "topicSlug": "approval-workflows"
+    },
+    {
+      "label": "Runtime Application Access",
+      "description": "How registry launch URLs, seat limits, and tenant isolation are enforced.",
+      "projectCode": "nexa-auth",
+      "moduleCode": "access",
+      "topicSlug": "application-access"
+    }
+  ]
+}

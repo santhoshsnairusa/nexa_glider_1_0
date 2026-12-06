@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NexaNotify.Domain/NexaNotify.Domain.csproj" />
+    <Project Path="src/NexaNotify.Application/NexaNotify.Application.csproj" />
+    <Project Path="src/NexaNotify.Infrastructure/NexaNotify.Infrastructure.csproj" />
+    <Project Path="src/NexaNotify.Api/NexaNotify.Api.csproj" />
+    <Project Path="src/NexaNotify.Worker/NexaNotify.Worker.csproj" />
+    <Project Path="src/NexaNotify.UnitTests/NexaNotify.UnitTests.csproj" />
+    <Project Path="src/NexaNotify.IntegrationTests/NexaNotify.IntegrationTests.csproj" />
+    <Project Path="src/NexaNotify.ArchitectureTests/NexaNotify.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>

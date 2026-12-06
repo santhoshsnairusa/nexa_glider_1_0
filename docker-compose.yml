@@ -1,0 +1,177 @@
+services:
+  nexa-db:
+    image: postgres:15-alpine
+    container_name: nexa-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nexp_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexp_password_123}
+      POSTGRES_DB: ${POSTGRES_DB:-nexaware}
+    ports:
+      - "5433:5432"
+    volumes:
+      - nexa-db-pgdata:/var/lib/postgresql/data
+      - ./nexa_auth_db/init-schemas.sql:/docker-entrypoint-initdb.d/init-schemas.sql:ro
+
+  nexa-service-api:
+    image: ${NEXA_SERVICE_API_IMAGE:-nexaware/nexa-service-api:latest}
+    build:
+      context: ./nexa_service_api
+      dockerfile: Dockerfile
+    container_name: nexa-service-api
+    restart: unless-stopped
+    ports:
+      - "5080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      NEXA_AUTH_DATABASE_URL: postgresql://${POSTGRES_USER:-nexp_admin}:${POSTGRES_PASSWORD:-nexp_password_123}@nexa-db:5432/${POSTGRES_DB:-nexaware}?schema=nexa_auth
+      NEXA_APPS_DATABASE_URL: postgresql://${POSTGRES_USER:-nexp_admin}:${POSTGRES_PASSWORD:-nexp_password_123}@nexa-db:5432/${POSTGRES_DB:-nexaware}?schema=nexa_app_manager
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-AUTH010-validation-key-at-least-32-characters}
+      JWT_ISSUER: ${JWT_ISSUER:-nexaware-identity}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-nexaware-apps}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:5080}
+      AUTH_UI_ORIGIN: ${AUTH_UI_ORIGIN:-http://localhost:5174}
+      MANAGER_UI_ORIGIN: ${MANAGER_UI_ORIGIN:-http://localhost:5173}
+      HELP_UI_ORIGIN: ${HELP_UI_ORIGIN:-http://localhost:5175}
+      NOTIFY_UI_ORIGIN: ${NOTIFY_UI_ORIGIN:-http://localhost:5176}
+      NOTIFY_API_BASE_URL: http://nexa-notify-api:8080
+      NOTIFY_API_KEY: ${NOTIFY_APP_MANAGER_API_KEY:-}
+      ALLOWED_EMBED_ORIGINS: ${ALLOWED_EMBED_ORIGINS:-}
+    depends_on:
+      - nexa-db
+
+  nexa-auth-app:
+    image: ${NEXA_AUTH_APP_IMAGE:-nexaware/nexa-auth-app:latest}
+    build:
+      context: ./nexa_auth_app
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+        VITE_NEXA_HELP_URL: ${HELP_UI_ORIGIN:-http://localhost:5175}
+    container_name: nexa-auth-app
+    restart: unless-stopped
+    ports:
+      - "5174:80"
+    depends_on:
+      - nexa-service-api
+
+  nexa-manager-app:
+    image: ${NEXA_MANAGER_APP_IMAGE:-nexaware/nexa-manager-app:latest}
+    build:
+      context: ./nexa_manager_app
+      dockerfile: Dockerfile
+      args:
+        VITE_APP_SERVICE_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+        VITE_AUTH_SERVICE_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+        VITE_NEXA_APP_MANAGER_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+        VITE_NEXA_HELP_URL: ${HELP_UI_ORIGIN:-http://localhost:5175}
+    environment:
+      RUNTIME_ENV: ${RUNTIME_ENV:-${ASPNETCORE_ENVIRONMENT:-Development}}
+      APP_SERVICE_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+      AUTH_SERVICE_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+      APP_BASE_URL: ${APP_BASE_URL:-${MANAGER_UI_ORIGIN:-http://localhost:5173}}
+      APP_BASE_PATH: ${APP_BASE_PATH:-/}
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-${PUBLIC_ORIGIN:-http://localhost:5080}}
+      ASSET_BASE_URL: ${ASSET_BASE_URL:-${APP_BASE_URL:-${MANAGER_UI_ORIGIN:-http://localhost:5173}}}
+      AUTH_BASE_URL: ${AUTH_BASE_URL:-${AUTH_UI_ORIGIN:-http://localhost:5174}}
+      HELP_BASE_URL: ${HELP_BASE_URL:-${HELP_UI_ORIGIN:-http://localhost:5175}}
+      NOTIFY_SIGNALR_URL: ${NOTIFY_SIGNALR_URL:-${NOTIFY_API_ORIGIN:-http://localhost:5090}/hubs/notifications}
+      ALLOWED_EMBED_ORIGINS: ${ALLOWED_EMBED_ORIGINS:-}
+    container_name: nexa-manager-app
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - nexa-service-api
+
+  nexa-help-app:
+    image: ${NEXA_HELP_APP_IMAGE:-nexaware/nexa-help-app:latest}
+    build:
+      context: ./nexa_help_app
+      dockerfile: Dockerfile
+      args:
+        VITE_HELP_ORIGIN: ${HELP_UI_ORIGIN:-http://localhost:5175}
+        VITE_APP_SERVICE_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+        VITE_MANAGER_UI_URL: ${MANAGER_UI_ORIGIN:-http://localhost:5173}
+        VITE_AUTH_UI_URL: ${AUTH_UI_ORIGIN:-http://localhost:5174}
+    container_name: nexa-help-app
+    restart: unless-stopped
+    ports:
+      - "5175:80"
+    depends_on:
+      - nexa-service-api
+
+  nexa-notify-api:
+    image: ${NEXA_NOTIFY_API_IMAGE:-nexaware/nexa-notify-api:latest}
+    build:
+      context: ./nexa_notification_app/nexa_notify_api
+      dockerfile: Dockerfile
+    container_name: nexa-notify-api
+    restart: unless-stopped
+    ports:
+      - "5090:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      NEXA_NOTIFY_DATABASE_URL: postgresql://${POSTGRES_USER:-nexp_admin}:${POSTGRES_PASSWORD:-nexp_password_123}@nexa-db:5432/${POSTGRES_DB:-nexaware}?schema=nexa_notify
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-AUTH010-validation-key-at-least-32-characters}
+      JWT_ISSUER: ${JWT_ISSUER:-nexaware-identity}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-nexaware-apps}
+      NOTIFY_SECRET_ENCRYPTION_KEY: ${NOTIFY_SECRET_ENCRYPTION_KEY:-replace-with-a-32-char-notify-secret-key}
+      NOTIFY_INTERNAL_DISPATCH_KEY: ${NOTIFY_INTERNAL_DISPATCH_KEY:-replace-with-internal-dispatch-key-32ch}
+      NOTIFY_API_PATH_BASE: ${NOTIFY_API_PATH_BASE:-/}
+      NOTIFY_UI_ORIGIN: ${NOTIFY_UI_ORIGIN:-http://localhost:5176}
+      MANAGER_UI_ORIGIN: ${MANAGER_UI_ORIGIN:-http://localhost:5173}
+      AUTH_UI_ORIGIN: ${AUTH_UI_ORIGIN:-http://localhost:5174}
+      HELP_UI_ORIGIN: ${HELP_UI_ORIGIN:-http://localhost:5175}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    depends_on:
+      - nexa-db
+
+  nexa-notify-worker:
+    image: ${NEXA_NOTIFY_WORKER_IMAGE:-nexaware/nexa-notify-worker:latest}
+    build:
+      context: ./nexa_notification_app/nexa_notify_api
+      dockerfile: Dockerfile.worker
+    container_name: nexa-notify-worker
+    restart: unless-stopped
+    environment:
+      DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      NEXA_NOTIFY_DATABASE_URL: postgresql://${POSTGRES_USER:-nexp_admin}:${POSTGRES_PASSWORD:-nexp_password_123}@nexa-db:5432/${POSTGRES_DB:-nexaware}?schema=nexa_notify
+      NOTIFY_SECRET_ENCRYPTION_KEY: ${NOTIFY_SECRET_ENCRYPTION_KEY:-replace-with-a-32-char-notify-secret-key}
+      NOTIFY_INTERNAL_DISPATCH_KEY: ${NOTIFY_INTERNAL_DISPATCH_KEY:-replace-with-internal-dispatch-key-32ch}
+      NOTIFY_API_INTERNAL_URL: http://nexa-notify-api:8080
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_ENABLE_SSL: ${SMTP_ENABLE_SSL:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    depends_on:
+      - nexa-db
+      - nexa-notify-api
+
+  nexa-notify-app:
+    image: ${NEXA_NOTIFY_APP_IMAGE:-nexaware/nexa-notify-app:latest}
+    build:
+      context: ./nexa_notification_app/nexa_notify_app
+      dockerfile: Dockerfile
+    container_name: nexa-notify-app
+    restart: unless-stopped
+    ports:
+      - "5176:80"
+    environment:
+      RUNTIME_ENV: ${RUNTIME_ENV:-${ASPNETCORE_ENVIRONMENT:-Development}}
+      APP_BASE_URL: ${NOTIFY_APP_BASE_URL:-${NOTIFY_UI_ORIGIN:-http://localhost:5176}}
+      APP_BASE_PATH: ${NOTIFY_BASE_PATH:-/}
+      NOTIFY_API_BASE_URL: ${NOTIFY_API_ORIGIN:-http://localhost:5090}
+      NOTIFY_SIGNALR_URL: ${NOTIFY_SIGNALR_URL:-}
+      AUTH_SERVICE_URL: ${PUBLIC_ORIGIN:-http://localhost:5080}
+      AUTH_UI_BASE_URL: ${AUTH_BASE_URL:-${AUTH_UI_ORIGIN:-http://localhost:5174}}
+      ASSET_BASE_URL: ${NOTIFY_ASSET_BASE_URL:-${NOTIFY_APP_BASE_URL:-${NOTIFY_UI_ORIGIN:-http://localhost:5176}}}
+      HELP_BASE_URL: ${HELP_BASE_URL:-${HELP_UI_ORIGIN:-http://localhost:5175}}
+      CALLBACK_BASE_URL: ${NOTIFY_CALLBACK_BASE_URL:-}
+    depends_on:
+      - nexa-notify-api
+
+volumes:
+  nexa-db-pgdata:

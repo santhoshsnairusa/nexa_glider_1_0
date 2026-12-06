@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NexaService.Api/NexaService.Api.csproj" />
+    <Project Path="src/NexaService.Application/NexaService.Application.csproj" />
+    <Project Path="src/NexaService.ArchitectureTests/NexaService.ArchitectureTests.csproj" />
+    <Project Path="src/NexaService.Domain/NexaService.Domain.csproj" />
+    <Project Path="src/NexaService.Infrastructure/NexaService.Infrastructure.csproj" />
+    <Project Path="src/NexaService.IntegrationTests/NexaService.IntegrationTests.csproj" />
+    <Project Path="src/NexaService.UnitTests/NexaService.UnitTests.csproj" />
+  </Folder>
+</Solution>
